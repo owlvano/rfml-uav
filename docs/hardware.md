@@ -15,7 +15,8 @@ synthetic shift-B impairments in `rfml_uav.data.impairments`).
 ## RF chain
 
 - [ ] 2× identical dual-band 2.4/5.8 GHz dipoles (SMA-male), **or** 1 dipole + 2-way SMA splitter (2.4–6 GHz)
-- [ ] SMA attenuators 10 / 20 / 30 dB (close-range drone saturates ADC)
+- [ ] SMA attenuators 10 / 20 / 30 dB (close-range signal saturates ADC; 40–60 dB total for cabled replay)
+- [ ] 2–3× SMA male-male cables (cabled replay)
 - [ ] Short low-loss SMA cables (RG316 or better); SMA↔RP-SMA adapters if needed
 - [ ] Optional: 2.4 GHz bandpass filter (+5.8 GHz if recording there)
 - [ ] Optional: 10 MHz reference (GPSDO) + U.FL→SMA pigtail for bladeRF ref input
@@ -66,3 +67,44 @@ synthetic shift-B impairments in `rfml_uav.data.impairments`).
     features and short I/Q snippets around detections. Latency benchmarks run in this mode only;
     disk I/O from record mode would contaminate the timing.
   - Running both at once is possible at ≤20 MS/s (bus fits), but not for benchmark runs.
+
+## Testing plan (no drones)
+
+1. **File replay, no RF.** Feed DroneDetect `.dat` files into Pi *detect* mode in place of the SDR
+   stream. Checks pipeline correctness, latency, throughput, and whether the energy gate keeps up
+   with real time. Needs only Pi + SSD.
+2. **Cabled replay (main test).** bladeRF TX plays DroneDetect I/Q (complex, 60 MS/s, 2.4375 GHz;
+   bladeRF TX ≤61.44 MS/s) → attenuators → splitter → bladeRF RX + B200mini RX. Both receivers get
+   the same signal at the same time, so the only difference is the receiver: clean paired data for
+   real receiver shift. Add AWGN or a gain step before TX for a real-hardware version of the `impair()`
+   shift-B tests. DroneRF is a worse fit (real-valued, 40 MHz halves; needs conversion first).
+   - **Limit (state in paper):** the signal passes through the original DroneDetect receiver plus
+     our TX chain. Valid for relative shift (bladeRF vs USRP) and latency, not as live-drone accuracy.
+   - **Safety/legal:** cable with attenuators only. Never connect TX directly to RX; use 40–60 dB total
+     and keep RX input below about −20 dBm to protect the front end. No over-the-air transmission of
+     replayed drone signals.
+3. **Real non-drone emitters, over the air (receive only).** Phone hotspot, Bluetooth headset,
+   microwave oven, a router under load: realistic false-alarm sources for the energy gate and unknown
+   signals for the open-set gate (paper 3 RQ4). Plus the per-session background capture.
+
+3b. **Live indoor sanity check (receive only).** Cheap Wi-Fi toy drone (props off, or a short indoor
+   hover) plus the Wi-Fi/BT emitters, received by both SDRs over the air. A few minutes of data showing
+   the pipeline works on a live signal, not only replays. Not in DroneDetect, so a natural unknown
+   class for the open-set gate.
+4. **Bench extras (cabled replay).**
+   - SNR sweep: step the attenuators, with known noise added → detection probability and
+     false-alarm rate vs SNR curves (range stand-in).
+   - Soak test: 8–24 h continuous run; log temperature, throttling, dropped samples, and noise-floor
+     drift (`stream_normalise(..., return_drift=True)`): real slow receiver drift for the gate.
+   - Gain: manual gain only (AGC off) for datasets; deliberate gain steps = real gain-shift test.
+   - Overflow accounting: count RX overflows/dropped samples every run; a run with drops is invalid.
+   - Overlap: sum two replay files (two drones, or drone + Wi-Fi) before TX.
+
+**Not covered on the bench** (needs field + real drones; state as limitation): flight distance and
+motion, antenna orientation and pattern, changing multipath, outdoor interference, drone models and
+protocols outside DroneDetect (e.g. newer DJI links, 5.8 GHz).
+
+**Paper scope.** Bench (cabled replay + 3b) is enough for paper 3: it studies receiver shift, and the
+cable isolates the receiver as the only variable. Use "hardware-in-the-loop", "cabled replay",
+"cross-receiver"; avoid "real-world deployment", "detection range", "operational". Field tests
+(range, newer drones, 5.8 GHz) are future work or a separate paper; top venues (TAES, TIFS) may expect them.
