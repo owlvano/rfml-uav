@@ -1,40 +1,74 @@
 # Hardware checklist
 
-Edge RF capture/detection setup: bladeRF on Raspberry Pi 4 (edge detector), USRP on laptop/desktop
-(reference receiver). Paired captures of the same drone give real receiver shift (complements the
-synthetic shift-B impairments in `rfml_uav.data.impairments`).
+Two uses, different deadlines:
+
+- **Paper 3 (E9 energy, submit 2027-01-20):** J/segment, J/update, node lifetime of the stream
+  detector on a Raspberry Pi 4. Runs on **file replay** of DroneDetect `.dat` files: no SDR, no RF.
+  Real cross-receiver (E8) is out of paper-3 scope (`openspec/config.yaml`).
+- **Later (E8, thesis / next paper):** bladeRF on the Pi (edge detector), USRP on laptop/desktop
+  (reference receiver). Paired captures give real receiver shift (complements the synthetic shift-B
+  impairments in `rfml_uav.data.impairments`).
 
 ## Have
 
-- [x] Raspberry Pi 4, 8 GB RAM
+- [x] Raspberry Pi 4, 8 GB RAM (NOTES planned an RPi 5; Pi 4 is used instead, state it in the paper)
+- [x] 5.1 V / 3 A USB-C PSU (official)
+- [x] Kingston XS1000 1 TB SSD (USB 3.2 Gen2; ~350 MB/s cap on Pi 4)
 - [x] bladeRF 2.0 micro (AD9361 2×2, 47 MHz–6 GHz, 61.44 MS/s, 10/38.4 MHz ref in)
 - [x] USRP B200mini (AD9364 1×1, 70 MHz–6 GHz, 56 MS/s, 10 MHz + PPS in)
 - [x] Telescopic antenna 7123-7 (40 MHz–6 GHz, SMA-male, 164–770 mm): bench/tests only
-- [x] Kingston XS1000 1 TB SSD (USB 3.2 Gen2; ~350 MB/s cap on Pi 4)
 
-## RF chain
+## Paper 3 (E9): buy now
 
-- [ ] 2× identical dual-band 2.4/5.8 GHz dipoles (SMA-male), **or** 1 dipole + 2-way SMA splitter (2.4–6 GHz)
-- [ ] SMA attenuators 10 / 20 / 30 dB (close-range signal saturates ADC; 40–60 dB total for cabled replay)
-- [ ] 2–3× SMA male-male cables (cabled replay)
-- [ ] Short low-loss SMA cables (RG316 or better); SMA↔RP-SMA adapters if needed
-- [ ] Optional: 2.4 GHz bandpass filter (+5.8 GHz if recording there)
-- [ ] Optional: 10 MHz reference (GPSDO) + U.FL→SMA pigtail for bladeRF ref input
-- [ ] Optional: LiteVNA (to 6 GHz) for antenna SWR checks
-
-## Pi
-
-- [ ] 5.1 V / 3 A USB-C PSU (official)
-- [ ] Case with active fan (or heatsink tower)
-- [ ] Powered USB3 hub (or bladeRF DC supply). Pi USB budget is 1.2 A total
-- [ ] Ethernet cable (Pi ↔ laptop)
+- [ ] **FNIRSI FNB58, no-Bluetooth version** (USB-C inline power logger, PC link, CSV). Sits between
+  the PSU and the Pi, so it measures the whole node (Pi + anything USB-powered from it). Energy =
+  mean power over long runs, differential (detect minus idle). Display-only meters (e.g. KWS-2301C)
+  don't qualify: no trace, coarse current steps on a 12 A shunt.
+  - Linux logging: `baryluk/fnirsi-usb-power-data-logger` (~100 sps → CSV); vendor software is
+    Windows-only. Check it writes a CSV before the first session.
+  - Cross-check once against a multimeter on a steady load; report model, sample rate and accuracy.
+- [ ] **Fanless finned aluminium armour case for Pi 4** (2-piece shell, 4 thermal pads). No fan load
+  in the power trace. Pads on SoC, RAM, VL805 (USB controller, near the USB ports) and PMIC; tighten
+  screws evenly. Acceptance: `stress-ng --cpu 4 --timeout 30m` → `get_throttled=0x0`, < ~75 °C;
+  record room temperature.
+- [ ] Ethernet cable (Pi ↔ laptop): headless runs with Wi-Fi/BT off.
+- Jetson data point: CloudJetson (remote), nothing to buy.
 
 ## Software
 
 - [ ] Raspberry Pi OS 64-bit Lite, boot from SSD (`rpi-eeprom-update` if old EEPROM)
-- [ ] libbladeRF + FPGA image; UHD + B200mini images
-- [ ] SoapySDR + SoapyBladeRF + SoapyUHD
 - [ ] onnxruntime (aarch64)
+- [ ] Later (E8): libbladeRF + FPGA image; UHD + B200mini images; SoapySDR + SoapyBladeRF + SoapyUHD
+
+## E9 measurement rules
+
+- **No powered USB hub.** It would feed the SSD (and bladeRF) past the meter. If one is ever needed,
+  meter upstream of everything, or use two meters.
+- **Wi-Fi and BT off** (`dtoverlay=disable-wifi`, `dtoverlay=disable-bt`): they add power noise.
+- **Fixed clock.** `performance` cpufreq governor at a fixed clock (state it in the paper). Log
+  `vcgencmd get_throttled` + temperature every run; a throttled or undervoltage run is invalid.
+- **Idle baseline each session** (same OS state, SSD mounted, no workload) → subtract for J/segment.
+- **Receiver power.** Optional: measure bladeRF streaming with the model idle once, report it as a
+  constant node cost (the SDR is not needed for the compute energy).
+- **No accelerator.** Coral USB needs int8 TFLite and shares USB3 bandwidth; add one only if measured
+  CPU latency misses the real-time budget.
+
+## Later (E8): RF chain
+
+- [ ] 2-way **Wilkinson** splitter covering 2.4 GHz (port isolation stops one receiver's LO leakage
+  reaching the other; a resistive splitter doesn't). Needed for cabled replay.
+- [ ] Inline SMA DC block before the attenuators (bladeRF has a switchable bias-tee)
+- [ ] SMA attenuators 10 / 20 / 30 dB (40–60 dB total for cabled replay). Fine SNR steps come from TX
+  gain / digital scaling, so no step attenuator.
+- [ ] 2–3× short low-loss SMA male-male cables (RG316 or better); SMA↔RP-SMA adapters if needed
+- [ ] 2× identical dual-band 2.4/5.8 GHz dipoles for over-the-air tests (or 1 dipole into the splitter)
+- [ ] Cheap Wi-Fi toy drone (live indoor sanity check)
+- [ ] Optional: 2.4 GHz bandpass filter; 10 MHz reference (GPSDO) + U.FL→SMA pigtail; LiteVNA
+
+**Open before buying RF parts: TX bandwidth.** DroneDetect is 60 MS/s. TX at 60 MS/s sc16 (240 MB/s)
+plus RX on the same bladeRF exceeds USB3; the Pi cannot host the TX; B200mini caps at 56 MS/s.
+Options: bladeRF on a desktop with sc8 TX (TX quantisation is shared by both receivers, so no
+confound) and B200mini on a separate USB controller, or a third SDR as transmitter.
 
 ## Notes
 
@@ -51,10 +85,6 @@ synthetic shift-B impairments in `rfml_uav.data.impairments`).
   raw captures; it should stay >160 MB/s for the full run:
   `fio --name=seqw --filename=/mnt/ssd/test --rw=write --bs=1M --size=60G --direct=1 --ioengine=libaio`.
   1 TB ≈ 3.5 h raw I/Q at 20 MS/s sc16.
-- **Benchmarks.** Use `performance` cpufreq governor at a fixed clock (state it in the paper). Log
-  `vcgencmd get_throttled` + temperature every run; a throttled or undervoltage run is invalid.
-- **No accelerator.** Coral USB needs int8 TFLite and shares USB3 bandwidth; add one only if measured
-  CPU latency misses the real-time budget.
 
 ## Setup decisions
 
@@ -64,16 +94,18 @@ synthetic shift-B impairments in `rfml_uav.data.impairments`).
 - **Pi does both, as two separate modes:**
   - *record*: raw I/Q straight to SSD, no processing (dataset building).
   - *detect*: live energy gate → features + model only on active windows; writes decisions,
-    features and short I/Q snippets around detections. Latency benchmarks run in this mode only;
-    disk I/O from record mode would contaminate the timing.
+    features and short I/Q snippets around detections. Latency and energy benchmarks run in this
+    mode only; disk I/O from record mode would contaminate them.
   - Running both at once is possible at ≤20 MS/s (bus fits), but not for benchmark runs.
 
 ## Testing plan (no drones)
 
-1. **File replay, no RF.** Feed DroneDetect `.dat` files into Pi *detect* mode in place of the SDR
-   stream. Checks pipeline correctness, latency, throughput, and whether the energy gate keeps up
-   with real time. Needs only Pi + SSD.
-2. **Cabled replay (main test).** bladeRF TX plays DroneDetect I/Q (complex, 60 MS/s, 2.4375 GHz;
+Paper 3 needs test 1 only. Tests 2–4 are E8 (later).
+
+1. **File replay, no RF (paper 3 / E9).** Feed DroneDetect `.dat` files into Pi *detect* mode in place
+   of the SDR stream. Checks pipeline correctness, latency, throughput, and whether the energy gate keeps
+   up with real time; with the power logger it gives J/segment and J/update. Needs only Pi + SSD + meter.
+2. **Cabled replay (E8 main test).** bladeRF TX plays DroneDetect I/Q (complex, 60 MS/s, 2.4375 GHz;
    bladeRF TX ≤61.44 MS/s) → attenuators → splitter → bladeRF RX + B200mini RX. Both receivers get
    the same signal at the same time, so the only difference is the receiver: clean paired data for
    real receiver shift. Add AWGN or a gain step before TX for a real-hardware version of the `impair()`
@@ -85,14 +117,14 @@ synthetic shift-B impairments in `rfml_uav.data.impairments`).
      replayed drone signals.
 3. **Real non-drone emitters, over the air (receive only).** Phone hotspot, Bluetooth headset,
    microwave oven, a router under load: realistic false-alarm sources for the energy gate and unknown
-   signals for the open-set gate (paper 3 RQ4). Plus the per-session background capture.
+   signals for the open-set gate (RQ4). Plus the per-session background capture.
 
 3b. **Live indoor sanity check (receive only).** Cheap Wi-Fi toy drone (props off, or a short indoor
    hover) plus the Wi-Fi/BT emitters, received by both SDRs over the air. A few minutes of data showing
    the pipeline works on a live signal, not only replays. Not in DroneDetect, so a natural unknown
    class for the open-set gate.
 4. **Bench extras (cabled replay).**
-   - SNR sweep: step the attenuators, with known noise added → detection probability and
+   - SNR sweep: step TX gain / digital scaling, with known noise added → detection probability and
      false-alarm rate vs SNR curves (range stand-in).
    - Soak test: 8–24 h continuous run; log temperature, throttling, dropped samples, and noise-floor
      drift (`stream_normalise(..., return_drift=True)`): real slow receiver drift for the gate.
@@ -104,7 +136,8 @@ synthetic shift-B impairments in `rfml_uav.data.impairments`).
 motion, antenna orientation and pattern, changing multipath, outdoor interference, drone models and
 protocols outside DroneDetect (e.g. newer DJI links, 5.8 GHz).
 
-**Paper scope.** Bench (cabled replay + 3b) is enough for paper 3: it studies receiver shift, and the
-cable isolates the receiver as the only variable. Use "hardware-in-the-loop", "cabled replay",
-"cross-receiver"; avoid "real-world deployment", "detection range", "operational". Field tests
-(range, newer drones, 5.8 GHz) are future work or a separate paper; top venues (TAES, TIFS) may expect them.
+**Scope.** Paper 3 claims energy and latency on a Pi 4 with file replay, nothing about live RF.
+Bench cabled replay (E8) studies real receiver shift and is enough for a later cross-receiver
+paper or thesis section. Use "hardware-in-the-loop", "cabled replay", "cross-receiver"; avoid
+"real-world deployment", "detection range", "operational". Field tests (range, newer drones,
+5.8 GHz) are future work; top venues (TAES, TIFS) may expect them.
