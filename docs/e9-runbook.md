@@ -1,5 +1,7 @@
 # E9 runbook: energy on Raspberry Pi 4 (file replay, offline)
 
+> Ukrainian translation: [`e9-runbook.uk.md`](e9-runbook.uk.md).
+
 What it measures: J per pipeline stage (gate, WPD features, CNN forward, BN update, refresh, TENT
 step) and J per 2-s DroneDetect segment end to end, plus real-time factor and node lifetime.
 How: `rfml_uav.utils.e9_bench` on the Pi runs each stage for a fixed time and writes timestamped
@@ -44,7 +46,7 @@ Placeholders: `<user>` = Pi user, `pi` = `<user>@rfml-pi.local`, `<eth>` = lapto
    printf 'DATA_PATH=%s/data\nDRONEDETECT_PATH=%s/dronedetect\n' $HOME $HOME > ~/rfml-uav/.env
    cd ~/rfml-uav && python -m rfml_uav.adapt.stream && python -m rfml_uav.utils.e9_energy --selftest
    ```
-6. Smoke run, about 30 s per stage (fails fast on a missing file):
+6. Smoke run, ~4 s per stage (fails fast on a missing file):
    ```bash
    cd ~ && python -m rfml_uav.utils.e9_bench --dat ~/dronedetect/*.dat \
        --onnx ~/data/checkpoints/paper3/noisenorm/active_linear_s0_f0.onnx \
