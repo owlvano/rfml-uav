@@ -97,7 +97,7 @@ Placeholders: `<user>` = Pi user, `pi` = `<user>@rfml-pi.local`, `<eth>` = lapto
     pip install pyusb
     sudo install --mode=0644 --target-directory=/etc/udev/rules.d/ udev/90-usb-power-meter.rules && sudo udevadm trigger
     ```
-    Connect the meter's PC port (see its manual, not the in/out ports) to the laptop. `./fnirsi_logger.py`
+    Connect the meter's PC port (Micro-USB, top edge; a data cable, not charge-only) to the laptop. `./fnirsi_logger.py`
     must print `timestamp sample_in_packet voltage_V current_A ...` and ~100 lines/s.
 14. Dry run: logger on, Pi idle 10 min, then `ssh pi stress-ng --cpu 4 --timeout 5m`. Expect a clear
     step (≈2.5–3 W idle → ≈6 W). Optional once: multimeter cross-check via a USB-C breakout; otherwise
