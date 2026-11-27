@@ -36,7 +36,8 @@ FNB58 записує потужність вузла на ноутбуці; `rfm
    sudo rpi-eeprom-update -a && sudo reboot   # лише за потреби, див. «Позичений Pi»
    sudo apt install -y python3-venv stress-ng rsync
    python3 -m venv ~/venv && . ~/venv/bin/activate
-   pip install numpy pandas scikit-learn PyWavelets python-dotenv onnxruntime torch
+   pip install --no-cache-dir numpy pandas scikit-learn PyWavelets python-dotenv onnxruntime
+   pip install --no-cache-dir torch --index-url https://download.pytorch.org/whl/cpu   # PyPI aarch64 torch тягне CUDA (+3,5 ГБ)
    ```
 4. На ноутбуці: експортуйте модель в ONNX і скопіюйте код, модель, гіперпараметри та файли для відтворення.
    `D=$DATA_PATH`, `DD=$DRONEDETECT_PATH`. Виберіть 4 записи CLEAN різних дронів (4 × ~1 ГБ вміщуються
@@ -44,7 +45,7 @@ FNB58 записує потужність вузла на ноутбуці; `rfm
    ```bash
    python src/rfml_uav/utils/export_onnx.py --ckpt $D/checkpoints/paper3/noisenorm/active_linear_s0_f0.pt \
        --onnx $D/checkpoints/paper3/noisenorm/active_linear_s0_f0.onnx --n-classes 7 --linear-tail
-   rsync -a --exclude .git --exclude data --exclude .env ./ pi:~/rfml-uav/
+   rsync -a --exclude .git --exclude /data --exclude .env ./ pi:~/rfml-uav/
    rsync -aR $D/./checkpoints/paper3/noisenorm/active_linear_s0_f0.{pt,onnx} \
        $D/./results/paper3/phase5/stream_hparams.json $D/./results/paper3/phase6/hparams.json pi:~/data/
    ls $DD/CLEAN/                              # виберіть теки, напр. AIR_ON, DIS_ON, INS_FY, PHA_HO
