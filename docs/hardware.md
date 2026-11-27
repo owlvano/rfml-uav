@@ -18,20 +18,20 @@ Two uses, different deadlines:
 - [x] USRP B200mini (AD9364 1×1, 70 MHz–6 GHz, 56 MS/s, 10 MHz + PPS in)
 - [x] Telescopic antenna 7123-7 (40 MHz–6 GHz, SMA-male, 164–770 mm): bench/tests only
 
-## Paper 3 (E9): buy now
+## Paper 3 (E9): bought
 
-- [ ] **FNIRSI FNB58, no-Bluetooth version** (USB-C inline power logger, PC link, CSV). Sits between
+- [x] **FNIRSI FNB58, no-Bluetooth version** (USB-C inline power logger, PC link, CSV). Sits between
   the PSU and the Pi, so it measures the whole node (Pi + anything USB-powered from it). Energy =
   mean power over long runs, differential (detect minus idle). Display-only meters (e.g. KWS-2301C)
   don't qualify: no trace, coarse current steps on a 12 A shunt.
   - Linux logging: `baryluk/fnirsi-usb-power-data-logger` (~100 sps → CSV); vendor software is
     Windows-only. Check it writes a CSV before the first session.
   - Cross-check once against a multimeter on a steady load; report model, sample rate and accuracy.
-- [ ] **Fanless finned aluminium armour case for Pi 4** (2-piece shell, 4 thermal pads). No fan load
+- [x] **Fanless finned aluminium armour case for Pi 4** (2-piece shell, 4 thermal pads). No fan load
   in the power trace. Pads on SoC, RAM, VL805 (USB controller, near the USB ports) and PMIC; tighten
   screws evenly. Acceptance: `stress-ng --cpu 4 --timeout 30m` → `get_throttled=0x0`, < ~75 °C;
   record room temperature.
-- [ ] Ethernet cable (Pi ↔ laptop): headless runs with Wi-Fi/BT off.
+- [x] Ethernet cable (Pi ↔ laptop): headless runs with Wi-Fi/BT off, no internet (see Offline runs).
 - Jetson data point: CloudJetson (remote), nothing to buy.
 
 ## Software
@@ -39,6 +39,25 @@ Two uses, different deadlines:
 - [ ] Raspberry Pi OS 64-bit Lite, boot from SSD (`rpi-eeprom-update` if old EEPROM)
 - [ ] onnxruntime (aarch64)
 - [ ] Later (E8): libbladeRF + FPGA image; UHD + B200mini images; SoapySDR + SoapyBladeRF + SoapyUHD
+
+## Offline runs (direct Ethernet, no internet)
+
+E9 needs no internet at run time. Do everything that downloads first, then go offline for good.
+
+1. **Online once** (Wi-Fi or router): `apt full-upgrade`, `rpi-eeprom-update -a`, install
+   `stress-ng`, `pip install onnxruntime numpy` (+ `pip install -e .` of this repo), copy the
+   DroneDetect test `.dat` files and exported `.onnx` models to the SSD. Check one replay runs end to end.
+2. **Go offline:** add `dtoverlay=disable-wifi` + `dtoverlay=disable-bt` to `/boot/firmware/config.txt`,
+   reboot. Cable Pi ↔ laptop directly (Pi 4 auto-MDIX, no crossover needed).
+3. **Addressing:** link-local works on both ends with zero config: `ssh pi@<hostname>.local`
+   (avahi on Pi is default). On laptop set the wired connection to "Link-Local Only" (NetworkManager).
+   Fallback: static IPs, e.g. Pi `10.0.0.2/24`, laptop `10.0.0.1/24`.
+4. **No RTC on Pi 4, no NTP offline:** clock is wrong after boot. Before each session
+   `ssh pi@... sudo date -s @$(date +%s)`, or timestamp everything on the laptop.
+5. **FNB58 logger runs on the laptop** (FNB58 PC port → laptop USB), not on the Pi: logging on the Pi
+   would add its own load to the trace. Laptop drives the run over ssh and writes start/stop marks next
+   to the power CSV; keep the ssh session idle during a run (no live `top`/log streaming).
+6. **Results back:** `scp`/`rsync` over the same cable after the run.
 
 ## E9 measurement rules
 
