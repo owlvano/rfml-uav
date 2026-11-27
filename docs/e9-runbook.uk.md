@@ -20,11 +20,20 @@ FNB58 записує потужність вузла на ноутбуці; `rfm
    Якщо Pi не завантажується з USB (старий EEPROM): Imager → Misc utility images → Bootloader → USB Boot
    на SD-карту, завантажтеся з неї один раз, вийміть.
 
+> **Позичений Pi.** ОС власника — на його SD-карті; сам Pi жодної ОС не зберігає. Вийміть його карту
+> й відкладіть (якщо лишити, Pi спершу завантажиться з SD). В Imager перед записом перевірте, що вибрано
+> XS1000: карта власника, якщо вставлена в ноутбук, є в тому ж списку й буде стерта. Образ USB Boot —
+> лише на запасну SD-карту, не на його. `rpi-eeprom-update -a` (крок 3) — єдина зміна, що лишається на Pi:
+> карта власника й далі завантажується, оновлення можна відкотити, але спершу спробуйте завантажитися з SSD
+> без нього, оновлюйте лише якщо USB-завантаження не працює, і скажіть власнику. Повернення: SSD вийняти,
+> його карту вставити.
+
 ## B. Одноразово: програмне забезпечення (Pi, з інтернетом через Wi-Fi)
 
 3. `ssh pi`, далі
    ```bash
-   sudo apt update && sudo apt full-upgrade -y && sudo rpi-eeprom-update -a && sudo reboot
+   sudo apt update && sudo apt full-upgrade -y && sudo reboot
+   sudo rpi-eeprom-update -a && sudo reboot   # лише за потреби, див. «Позичений Pi»
    sudo apt install -y python3-venv stress-ng rsync
    python3 -m venv ~/venv && . ~/venv/bin/activate
    pip install numpy pandas scikit-learn PyWavelets python-dotenv onnxruntime torch

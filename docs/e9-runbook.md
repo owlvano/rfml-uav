@@ -19,11 +19,19 @@ Placeholders: `<user>` = Pi user, `pi` = `<user>@rfml-pi.local`, `<eth>` = lapto
    Pi does not boot from USB (old EEPROM): Imager → Misc utility images → Bootloader → USB Boot onto an
    SD card, boot it once, remove it.
 
+> **Borrowed Pi.** The owner's OS lives on their SD card; the Pi itself keeps none. Remove their card and
+> set it aside (left in, the Pi boots SD first). In Imager, check the target is the XS1000 before writing:
+> their card, if plugged into the laptop, is in the same list and would be wiped. The USB Boot image goes on
+> a spare SD card, never theirs. `rpi-eeprom-update -a` (step 3) is the only change that stays on the Pi:
+> their card still boots and the update can be undone, but try booting the SSD without it first, update
+> only if USB boot fails, and tell the owner. Return: SSD out, their card back in.
+
 ## B. One-time: software (Pi, online over Wi-Fi)
 
 3. `ssh pi`, then
    ```bash
-   sudo apt update && sudo apt full-upgrade -y && sudo rpi-eeprom-update -a && sudo reboot
+   sudo apt update && sudo apt full-upgrade -y && sudo reboot
+   sudo rpi-eeprom-update -a && sudo reboot   # only if needed, see Borrowed Pi
    sudo apt install -y python3-venv stress-ng rsync
    python3 -m venv ~/venv && . ~/venv/bin/activate
    pip install numpy pandas scikit-learn PyWavelets python-dotenv onnxruntime torch
