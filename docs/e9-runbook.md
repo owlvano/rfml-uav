@@ -117,7 +117,7 @@ Placeholders: `<user>` = Pi user, `pi` = `<user>@rfml-pi.local`, `<eth>` = lapto
 17. Start logging (laptop, own terminal):
     ```bash
     mkdir -p ~/e9 && cd ~/fnirsi
-    python3 -c "import sys,runpy,usb.core; usb.core.Device.reset=lambda s: None; sys.argv=['fnirsi_logger.py']; runpy.run_path('fnirsi_logger.py', run_name='__main__')" > ~/e9/power_$(date +%F_%H%M).txt
+    /usr/bin/python3 -c "import sys,runpy,usb.core; usb.core.Device.reset=lambda s: None; sys.argv=['fnirsi_logger.py']; runpy.run_path('fnirsi_logger.py', run_name='__main__')" > ~/e9/power_$(date +%F_%H%M).txt
     ```
     The wrapper skips the logger's `dev.reset()`: on the FNB58 it hung the PC's USB port once (`error -71`,
     unkillable process, PC reboot). Use a rear USB 2.0 port; the meter must show its main V/A screen. Stop with

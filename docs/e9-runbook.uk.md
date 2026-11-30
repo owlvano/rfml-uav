@@ -120,7 +120,7 @@ FNB58 записує потужність вузла на ноутбуці; `rfm
 17. Запустіть запис (ноутбук, окремий термінал): 
     ```bash
     mkdir -p ~/e9 && cd ~/fnirsi
-    python3 -c "import sys,runpy,usb.core; usb.core.Device.reset=lambda s: None; sys.argv=['fnirsi_logger.py']; runpy.run_path('fnirsi_logger.py', run_name='__main__')" > ~/e9/power_$(date +%F_%H%M).txt
+    /usr/bin/python3 -c "import sys,runpy,usb.core; usb.core.Device.reset=lambda s: None; sys.argv=['fnirsi_logger.py']; runpy.run_path('fnirsi_logger.py', run_name='__main__')" > ~/e9/power_$(date +%F_%H%M).txt
     ```
     Обгортка пропускає `dev.reset()` логера: на FNB58 він одного разу завісив USB-порт ПК (`error -71`,
     процес, який не вбити, перезавантаження ПК). Використовуйте задній порт USB 2.0; вимірювач має показувати
