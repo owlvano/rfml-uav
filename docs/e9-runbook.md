@@ -81,21 +81,32 @@ Placeholders: `<user>` = Pi user, `pi` = `<user>@rfml-pi.local`, `<eth>` = lapto
    dtoverlay=disable-wifi
    dtoverlay=disable-bt
    ```
-10. `sudo crontab -e`, add
-    `@reboot echo performance | tee /sys/devices/system/cpu/cpu*/cpufreq/scaling_governor`
+10. Governor at every boot:
+    ```bash
+    echo "@reboot root echo performance | tee /sys/devices/system/cpu/cpu*/cpufreq/scaling_governor >/dev/null" \
+        | sudo tee /etc/cron.d/e9-governor
+    ```
+    Then the direct-cable profile on the Pi (starts by itself when a cable is in; static, since this OS does
+    no IPv4 link-local):
+    ```bash
+    sudo nmcli con add type ethernet ifname eth0 con-name direct ipv4.method manual ipv4.addresses 10.0.0.2/24 \
+        ipv4.never-default yes ipv6.method link-local connection.autoconnect yes connection.autoconnect-priority 10
+    ```
 11. `sudo reboot`. From now on Ethernet only.
 
 ## E. One-time: laptop
 
-12. Link-local wired profile; cable in; `ssh pi` must work:
+12. Direct-cable profile on the PC (started by hand, internet stays on Wi-Fi); cable Pi ↔ PC, not via the router:
     ```bash
-    nmcli con add type ethernet ifname <eth> con-name pi-direct ipv4.method link-local ipv6.method link-local
+    nmcli con add type ethernet ifname <eth> con-name pi-direct ipv4.method manual ipv4.addresses 10.0.0.1/24 \
+        ipv4.never-default yes ipv6.method link-local connection.autoconnect no
+    nmcli con up pi-direct && ping -c 3 10.0.0.2
     ```
-    Fallback: static `10.0.0.1/24` (laptop) and `10.0.0.2/24` (Pi).
+    `~/.ssh/config` → `Host pi`: `HostName 10.0.0.2`, `HostKeyAlias rfml-pi.local`.
 13. FNB58 logger:
     ```bash
     git clone https://github.com/baryluk/fnirsi-usb-power-data-logger ~/fnirsi && cd ~/fnirsi
-    pip install pyusb
+    sudo apt install -y python3-usb   # system python3: the logger runs outside conda
     sudo install --mode=0644 --target-directory=/etc/udev/rules.d/ udev/90-usb-power-meter.rules && sudo udevadm trigger
     ```
     Connect the meter's PC port (Micro-USB, top edge; a data cable, not charge-only) to the laptop. `./fnirsi_logger.py`
@@ -109,8 +120,10 @@ Placeholders: `<user>` = Pi user, `pi` = `<user>@rfml-pi.local`, `<eth>` = lapto
 15. Pi booted ≥ 10 min (temperature settled), nothing else running, same SSD and cable setup.
 16. Clock (Pi has no RTC) and governor:
     ```bash
-    ssh pi sudo date -s @$(date +%s.%N)
-    echo "pi $(ssh pi date +%s.%N)  laptop $(date +%s.%N)"   # offset = pi - laptop; |offset| < trim (2 s)
+    off() { a=$(date +%s.%N); p=$(ssh pi date +%s.%N); b=$(date +%s.%N); python3 -c "print(round($p-($a+$b)/2, 3))"; }
+    ssh pi sudo date -s @$(date +%s.%N)       # coarse: lands ~1 s behind (ssh handshake)
+    o=$(off); ssh pi "sudo date -s @\$(python3 -c 'import time; print(time.time() - ($o))')"   # relative fix on the Pi
+    off                                       # ~0.0x s: note it, pass as --offset
     ssh pi cat /sys/devices/system/cpu/cpu0/cpufreq/scaling_governor   # performance
     ssh pi vcgencmd get_throttled                                       # throttled=0x0
     ```

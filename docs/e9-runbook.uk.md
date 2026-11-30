@@ -84,21 +84,32 @@ FNB58 записує потужність вузла на ноутбуці; `rfm
    dtoverlay=disable-wifi
    dtoverlay=disable-bt
    ```
-10. `sudo crontab -e`, додайте
-    `@reboot echo performance | tee /sys/devices/system/cpu/cpu*/cpufreq/scaling_governor`
+10. Governor при кожному завантаженні:
+    ```bash
+    echo "@reboot root echo performance | tee /sys/devices/system/cpu/cpu*/cpufreq/scaling_governor >/dev/null" \
+        | sudo tee /etc/cron.d/e9-governor
+    ```
+    Далі профіль прямого кабелю на Pi (вмикається сам, коли кабель під'єднано; статичний, бо ця ОС не
+    підтримує IPv4 link-local):
+    ```bash
+    sudo nmcli con add type ethernet ifname eth0 con-name direct ipv4.method manual ipv4.addresses 10.0.0.2/24 \
+        ipv4.never-default yes ipv6.method link-local connection.autoconnect yes connection.autoconnect-priority 10
+    ```
 11. `sudo reboot`. Далі лише Ethernet.
 
 ## E. Одноразово: ноутбук
 
-12. Дротовий профіль link-local; підключіть кабель; `ssh pi` має працювати:
+12. Профіль прямого кабелю на ПК (вмикається вручну, інтернет лишається на Wi-Fi); кабель Pi ↔ ПК, не через роутер:
     ```bash
-    nmcli con add type ethernet ifname <eth> con-name pi-direct ipv4.method link-local ipv6.method link-local
+    nmcli con add type ethernet ifname <eth> con-name pi-direct ipv4.method manual ipv4.addresses 10.0.0.1/24 \
+        ipv4.never-default yes ipv6.method link-local connection.autoconnect no
+    nmcli con up pi-direct && ping -c 3 10.0.0.2
     ```
-    Запасний варіант: статичні `10.0.0.1/24` (ноутбук) і `10.0.0.2/24` (Pi).
+    `~/.ssh/config` → `Host pi`: `HostName 10.0.0.2`, `HostKeyAlias rfml-pi.local`.
 13. Логер FNB58:
     ```bash
     git clone https://github.com/baryluk/fnirsi-usb-power-data-logger ~/fnirsi && cd ~/fnirsi
-    pip install pyusb
+    sudo apt install -y python3-usb   # системний python3: логер працює поза conda
     sudo install --mode=0644 --target-directory=/etc/udev/rules.d/ udev/90-usb-power-meter.rules && sudo udevadm trigger
     ```
     Під'єднайте до ноутбука порт вимірювача для ПК (Micro-USB на верхньому торці; кабель з передаванням даних, не лише для заряджання).
@@ -112,8 +123,10 @@ FNB58 записує потужність вузла на ноутбуці; `rfm
 15. Pi увімкнено ≥ 10 хв (температура усталилась), нічого стороннього не запущено, ті самі SSD і кабелі.
 16. Годинник (у Pi немає RTC) і governor:
     ```bash
-    ssh pi sudo date -s @$(date +%s.%N)
-    echo "pi $(ssh pi date +%s.%N)  laptop $(date +%s.%N)"   # зсув = pi - laptop; |зсув| < trim (2 с)
+    off() { a=$(date +%s.%N); p=$(ssh pi date +%s.%N); b=$(date +%s.%N); python3 -c "print(round($p-($a+$b)/2, 3))"; }
+    ssh pi sudo date -s @$(date +%s.%N)       # coarse: lands ~1 s behind (ssh handshake)
+    o=$(off); ssh pi "sudo date -s @\$(python3 -c 'import time; print(time.time() - ($o))')"   # relative fix on the Pi
+    off                                       # ~0.0x s: note it, pass as --offset
     ssh pi cat /sys/devices/system/cpu/cpu0/cpufreq/scaling_governor   # performance
     ssh pi vcgencmd get_throttled                                       # throttled=0x0
     ```
