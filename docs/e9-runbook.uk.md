@@ -117,7 +117,14 @@ FNB58 записує потужність вузла на ноутбуці; `rfm
     ssh pi cat /sys/devices/system/cpu/cpu0/cpufreq/scaling_governor   # performance
     ssh pi vcgencmd get_throttled                                       # throttled=0x0
     ```
-17. Запустіть запис (ноутбук, окремий термінал): `mkdir -p ~/e9 && cd ~/fnirsi && ./fnirsi_logger.py > ~/e9/power_$(date +%F_%H%M).txt`
+17. Запустіть запис (ноутбук, окремий термінал): 
+    ```bash
+    mkdir -p ~/e9 && cd ~/fnirsi
+    python3 -c "import sys,runpy,usb.core; usb.core.Device.reset=lambda s: None; sys.argv=['fnirsi_logger.py']; runpy.run_path('fnirsi_logger.py', run_name='__main__')" > ~/e9/power_$(date +%F_%H%M).txt
+    ```
+    Обгортка пропускає `dev.reset()` логера: на FNB58 він одного разу завісив USB-порт ПК (`error -71`,
+    процес, який не вбити, перезавантаження ПК). Використовуйте задній порт USB 2.0; вимірювач має показувати
+    головний екран V/A. Зупиняйте Ctrl-C (коректне звільнення), не kill.
 18. Запустіть бенчмарк у фоні й вийдіть з ssh:
     ```bash
     ssh pi 'cd ~ && . venv/bin/activate && nohup python -m rfml_uav.utils.e9_bench \

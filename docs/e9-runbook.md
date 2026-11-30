@@ -114,7 +114,14 @@ Placeholders: `<user>` = Pi user, `pi` = `<user>@rfml-pi.local`, `<eth>` = lapto
     ssh pi cat /sys/devices/system/cpu/cpu0/cpufreq/scaling_governor   # performance
     ssh pi vcgencmd get_throttled                                       # throttled=0x0
     ```
-17. Start logging (laptop, own terminal): `mkdir -p ~/e9 && cd ~/fnirsi && ./fnirsi_logger.py > ~/e9/power_$(date +%F_%H%M).txt`
+17. Start logging (laptop, own terminal):
+    ```bash
+    mkdir -p ~/e9 && cd ~/fnirsi
+    python3 -c "import sys,runpy,usb.core; usb.core.Device.reset=lambda s: None; sys.argv=['fnirsi_logger.py']; runpy.run_path('fnirsi_logger.py', run_name='__main__')" > ~/e9/power_$(date +%F_%H%M).txt
+    ```
+    The wrapper skips the logger's `dev.reset()`: on the FNB58 it hung the PC's USB port once (`error -71`,
+    unkillable process, PC reboot). Use a rear USB 2.0 port; the meter must show its main V/A screen. Stop with
+    Ctrl-C (clean release), not kill.
 18. Start the bench detached, then leave ssh:
     ```bash
     ssh pi 'cd ~ && . venv/bin/activate && nohup python -m rfml_uav.utils.e9_bench \
