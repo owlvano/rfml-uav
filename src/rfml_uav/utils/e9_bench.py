@@ -111,7 +111,7 @@ def main():
                                                      os.path.join(p3, "phase6/hparams.json")])
     ap.add_argument("--out", default="marks.jsonl")
     ap.add_argument("--stages", nargs="+", default=COMPONENTS)
-    ap.add_argument("--methods", nargs="+", default=["source", "gated_continuous"], help="e2e methods")
+    ap.add_argument("--methods", nargs="*", default=["source", "gated_continuous"], help="e2e methods")
     ap.add_argument("--seconds", type=float, default=60, help="duration of every phase")
     ap.add_argument("--gap", type=float, default=10, help="sleep between phases (trace settles)")
     ap.add_argument("--repeats", type=int, default=3)
@@ -200,6 +200,9 @@ def main():
         "refresh": (lambda: refresh(m_ref, src_conv, Xbuf, votes, hp["D"], hp["lam"]), 1, "event"),
         "tent": (tent, 1, "update"),
     }
+    for s in args.stages:  # warm-up (first-call allocation / kernel selection) stays out of the phases
+        if s in stage_fn and (s != "onnx" or sess is not None):
+            stage_fn[s][0]()
 
     def e2e(method):
         """Full pipeline over all recordings, repeated until --seconds; ops = recordings processed."""
