@@ -130,6 +130,7 @@ nested archive structure into `raw/`.
 - **`utils/e9_bench.py`** / **`utils/e9_energy.py`** — E9 energy on the Pi 4: the bench runs every pipeline stage
   (gate, WPD, forward, BN update, refresh, TENT, end-to-end stream per method) for fixed-duration phases and writes
   timestamped marks; the analysis aligns the FNB58 trace and gives J/op net of idle. Procedure: `docs/e9-runbook.md`.
+  `utils/e9_session.sh` runs one whole session from the PC (logger, Pi bench, analysis).
 - **`eval/stats.py`** — `paired_test(a, b)`: paired mean diff over runs, 95% bootstrap CI, Wilcoxon p
   (the significance test every paper3 table reports).
 

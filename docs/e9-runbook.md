@@ -117,6 +117,11 @@ Placeholders: `<user>` = Pi user, `pi` = `<user>@rfml-pi.local`, `<eth>` = lapto
 
 ## F. Every session
 
+Steps 16–21 are automated by `src/rfml_uav/utils/e9_session.sh [e9_bench args]` (run on the PC after step 15;
+logger first, then waits for Pi uptime ≥ 600 s, syncs code and clock, runs the bench, watches the logger and the
+bench, analyses, copies results to `DATA_PATH/results/paper3/e9/`; a failed session stays in `~/e9` and exits 1).
+The manual steps below are what it does.
+
 15. Pi booted ≥ 10 min (temperature settled), nothing else running, same SSD and cable setup.
     **Replug the FNB58 Micro-USB (PC side) right before every session.** After a previous logging session the
     meter often does not answer the next start (read timeout), and a failed start can freeze its screen. A fresh
