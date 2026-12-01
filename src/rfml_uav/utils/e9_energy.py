@@ -26,8 +26,20 @@ def load_marks(path):
     return [r for r in recs if r["kind"] == "phase"]
 
 
-def _ok(state):
-    return state.get("throttled") in (None, "throttled=0x0")
+def _bits(state):
+    s = state.get("throttled")
+    return None if s is None else int(s.split("=")[1], 16)
+
+
+def _ok(before, after):
+    """Valid unless a current-condition bit (0xF: undervoltage, capped, throttled, soft limit) is set at either
+    edge, or a sticky "has occurred" bit (0xF0000) appears during the phase. A sticky bit set earlier (e.g. during
+    bench setup) does not invalidate later phases, but it hides new events of that kind: cross-check J/op against
+    a clean session."""
+    b, a = _bits(before), _bits(after)
+    if b is None or a is None:
+        return True
+    return not (b & 0xF or a & 0xF or (a & ~b) & 0xF0000)
 
 
 def analyse(t, p, marks, offset=0.0, trim=2.0, battery_wh=None):
@@ -37,7 +49,8 @@ def analyse(t, p, marks, offset=0.0, trim=2.0, battery_wh=None):
         sel = (t >= a) & (t <= b)
         rows.append({"i": m["i"], "stage": m["stage"], "unit": m["unit"], "ops": m["ops"],
                      "dur_s": m["t1"] - m["t0"], "n": int(sel.sum()), "P_W": p[sel].mean() if sel.any() else np.nan,
-                     "temp_c": m["after"].get("temp_c"), "valid": _ok(m["before"]) and _ok(m["after"]) and sel.sum() >= 10,
+                     "temp_c": m["after"].get("temp_c"), "throttled": m["after"].get("throttled"),
+                     "valid": _ok(m["before"], m["after"]) and sel.sum() >= 10,
                      **{k: m.get(k) for k in ("rt_factor", "segment_s", "updates", "active", "windows")}})
     df = pd.DataFrame(rows)
     idle = df[(df.stage == "idle") & df.valid]
@@ -76,10 +89,16 @@ def _selftest():
     df, p_idle, _ = analyse(t, p, marks, offset=offset)
     j = df.set_index("stage").J_per_op
     assert abs(p_idle - 2.7) < 0.01 and abs(j["forward"] - 2.0 * 60 / 6000) < 1e-4 and abs(j["refresh"] - 2.0) < 0.02, j
-    # a throttled phase is flagged invalid and leaves the summary
+    # a phase throttled at an edge, or with a sticky bit appearing during it, is invalid and leaves the summary
     marks[1]["after"]["throttled"] = "throttled=0x50005"
     df, _, _ = analyse(t, p, marks, offset=offset)
     assert not df.valid[1] and "forward" not in summary(df).index.get_level_values(0)
+    marks[1]["after"]["throttled"] = "throttled=0x50000"
+    assert not analyse(t, p, marks, offset=offset)[0].valid[1]
+    # a sticky bit already set before the phase (one event during setup) leaves it valid
+    for m in marks:
+        m["before"]["throttled"] = m["after"]["throttled"] = "throttled=0x50000"
+    assert analyse(t, p, marks, offset=offset)[0].valid.all()
     print("e9_energy self-check OK")
 
 
