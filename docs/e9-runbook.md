@@ -118,6 +118,10 @@ Placeholders: `<user>` = Pi user, `pi` = `<user>@rfml-pi.local`, `<eth>` = lapto
 ## F. Every session
 
 15. Pi booted ≥ 10 min (temperature settled), nothing else running, same SSD and cable setup.
+    **Replug the FNB58 Micro-USB (PC side) right before every session.** After a previous logging session the
+    meter often does not answer the next start (read timeout), and a failed start can freeze its screen. A fresh
+    plug-in has started reliably every time; replugging the Micro-USB also unfreezes a frozen meter (the power
+    side and the Pi can stay on).
 16. Clock (Pi has no RTC) and governor:
     ```bash
     off() { a=$(date +%s.%N); p=$(ssh pi date +%s.%N); b=$(date +%s.%N); python3 -c "print(round($p-($a+$b)/2, 3))"; }
