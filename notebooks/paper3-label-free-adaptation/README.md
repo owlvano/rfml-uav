@@ -497,3 +497,61 @@ Compare `phase5/cost_ledger.csv`: continuous AdaBN costs 1.91 forward passes per
 - **Only the in-window step is left,** at a random position in each window. The only deterministic correction available, stream noise-mean centring, is already part of every row, source-only included.
 
 So the +19.4 pp is over the best deterministic correction the pipeline has. Division by the noise std was rejected in Phase 4 because it inflates features under gain steps.
+
+## Phase 7 — Edge energy per method (E9, thesis 5.4)
+
+Notebook: `10_Edge_Energy.ipynb`. Results in `results/paper3/e9/`. Procedure: [`docs/e9-runbook.md`](../../docs/e9-runbook.md) (Ukrainian: `docs/e9-runbook.uk.md`).
+
+**Setup**
+- **Node:** Raspberry Pi 4 (8 GB, 1.8 GHz fixed by the `performance` governor, passive case, Wi-Fi/BT off), offline over a direct Ethernet cable.
+- **Meter:** FNIRSI FNB58 inline on the USB-C supply, logged on the PC at 100 samples/s.
+- **Input:** DroneDetect CLEAN recordings replayed from files.
+
+**Measurement**
+- **Bench:** `rfml_uav.utils.e9_bench` runs each stage for 60-s phases, 3 repeats, between idle phases. Stages: gate, WPD features, CNN forward (torch and ONNX), BN update, guarded refresh, TENT step, end-to-end source and gated pipelines.
+- **Analysis:** `rfml_uav.utils.e9_energy` gives J/op net of idle. A phase is excluded if a throttle or undervoltage flag is current at either edge or appears during it.
+- **One session** = `src/rfml_uav/utils/e9_session.sh [--jobs 1 | --stages gate --cap 110]`, run from the PC: logger, Pi warm-up check, code sync, clock fix, bench, analysis, copy to results. Replug the FNB58 Micro-USB first.
+
+**Sessions** (`e9_<session>.csv`, `marks_*`, `power_*`, `bench_*`; 0 excluded phases in each)
+
+| session | jobs | cap | idle W | e2e J/segment | real-time factor |
+|---|---|---|---|---|---|
+| 2026-12-01_1217 | 4 | 1000 | 2.99 | 46.8 ± 0.3 | 8.9 |
+| 2026-12-01_1356 | 1 | 1000 | 3.01 | 44.1 ± 0.5 | 26.9 |
+| 2026-12-04_1212 | 4 | 110 | 2.96 | 7.44 ± 0.09 | 2.49 |
+
+**Stage costs** (`stage_energy.csv`, 4 jobs)
+- gate 99 µJ/window;
+- WPD features 20.4 mJ/window;
+- forward 1.38 mJ/window (ONNX 0.77);
+- BN update 0.39 J (one chunk, M = 250);
+- refresh 1.54 J (B = 1000);
+- TENT step 0.89 J (M).
+
+Prices derived from these: train-mode forward 1.57 mJ/window; backward + Adam 2.01 mJ/window.
+
+**Model check** (`model_check.csv`). Gate × 30,000 raw windows + features × selected windows + forward × active windows predicts the measured end-to-end J/segment:
+- −3.6% at cap 1000, 4 jobs;
+- −0.8% at cap 1000, 1 job;
+- +1.4% at cap 110.
+
+Features are 87% of the segment at cap 1000. The gate is 40% at cap 110.
+
+**Per method** (`method_energy.csv`, `energy_f1.csv`, `energy_f1.png`). Measured source + ledger extras, with 999 active windows per segment in the Phase 5 streams. Extra cost over source (46.8 J/segment):
+- **Low:** triggered +0.02%, vote_pl +0.05%, **gated_continuous +0.10%**, periodic +0.6%.
+- **Always-on statistics and gradient methods:** continuous +3.1%, pl +6.4%, tent +7.1%.
+- **Balanced:** +15.8%.
+
+The refresh-derived price changes every extra by ≤ 2%.
+
+**Lifetime** (37 Wh bank, one 2-s segment per period T): source 9.8 h at T = 60 s and 11.75 h at T = 300 s; idle alone 12.4 h. Idle power dominates. Every method stays within 3.2% of source.
+
+**Reading**
+- **The Pi 4 does not keep up in real time at 60 MS/s.** The gate alone needs 1.56× real time, at any window cap. Operation is duty-cycled: record a segment, then process it.
+- **Adaptation is a small part of node energy.** Gated continuous AdaBN's harm-free +19.4 pp on gain 3 costs 0.05 J per segment (0.1%). Always-on TENT costs 70× more for the same gain on gain 3, and harms the clean prefix by 8.7 pp.
+- **The energy levers are idle power and features,** not the adaptation scheme.
+
+**Limitations**
+- **One device and one meter.** The FNB58's accuracy is taken from its spec, with no cross-check. No Jetson.
+- **The adaptation methods were not run end to end on the Pi.** The clean replay has no drift, so `gated_continuous` measured equal to source. Their costs are composed from measured prices and stream-mean ledger counts; the model was checked at two window budgets.
+- **Session 1356** had a sticky undervoltage flag set during setup, before any phase. Its costs match the clean session.

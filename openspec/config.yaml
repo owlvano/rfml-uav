@@ -7,7 +7,7 @@ context: |
   Objective = macro-F1 AND node energy (J/segment, J/update, node lifetime, avoided false alarms).
   In scope: DroneDetect shift A (interference 00/01/10/11), shift B (4 receiver impairments x 3
   severities), E5-lite open-set (leave-1-class-out, gate on/off), event-triggered head-only updates,
-  E9 energy on RPi 5 + Jetson, light ablations (W, tau, update scope, trigger).
+  E9 energy on Raspberry Pi 4 (Jetson out of scope), light ablations (W, tau, update scope, trigger).
   Out of scope: full open-set study, mobile demo (E7), real cross-receiver (E8), FPGA, full ablation grid.
   Never overwrite the MoMLeT-2025 model in checkpoints/v2/; the paper3 source model is checkpoints/paper3/.
   All splits are by recording. Experiments report mean ± std over 5 seeds, 95% bootstrap CI and

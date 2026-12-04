@@ -178,11 +178,22 @@ See README "Phase 6". Designed after the Phase 5 targets were seen; the user app
 - Single-drone and E5-lite runs for gated continuous.
 - A drift reference other than the first warm-up (a deployment's calibration floor).
 
+## E9 outcome (2026-12-04, `10_Edge_Energy.ipynb`)
+
+- **Measured on a Raspberry Pi 4 + FNB58, offline.** Three valid sessions (cap 1000 × 4 jobs, cap 1000 × 1 job, cap 110), 0 excluded phases.
+  - Source pipeline: 46.8 J per 2-s segment (idle 3.0 W).
+  - Stage costs reproduce across days within 2% (gate 99 µJ/window both days).
+- **The additive model holds** (−3.6% at cap 1000, +1.4% at cap 110), so per-method energy = measured source + ledger extras × measured prices.
+- **Adaptation is cheap relative to the pipeline:** gated continuous +0.1%, continuous +3.1%, TENT +7.1%, balanced +15.8%. Features are 87% of the segment, and idle power dominates lifetime (9.8 h vs 12.4 h idle-only at one segment per minute).
+- **Not real time.** The gate alone needs 1.56× real time at 60 MS/s, at any window cap. The full pipeline needs 8.9× at cap 1000 and 2.5× at cap 110. The paper frames the node as duty-cycled.
+- **Paper framing (5.4):** rung 3 (gated AdaBN) buys +19 pp on gain steps for 0.05 J per segment. Energy constrains the features and the board, not the adaptation.
+- **Deferred:** a cheaper gate/feature path (decimation, ONNX features), a lower-idle board, a multimeter cross-check, and drifted-replay e2e runs of the gated method.
+
 ## Next session
 
 1. Review Phase 6. Archive `receiver-gated-adaptation`, commit, merge, push. Back up `results/paper3/phase6` to the KINGSTON drive (rsync as before).
 2. **Story:** rungs 1 + 2 free (centring, vote). Rung 3 = noise-floor-gated continuous AdaBN: harm-free +19 pp on gain steps. Phase 5's frozen trade-off and the oracle motivate selective gating; AWGN/tilt detection is future work, or one more iteration if time allows (deadline 2027-01-20).
-3. **E9** on the ledger. Gated continuous adds ≈ 3% forward passes. Features ≈ 68% of compute.
-4. **Hardware:** RPi 5 and power meter (go/no-go Nov 15). CloudJetson as a secondary data point.
+3. ~~**E9** on the ledger.~~ Done 2026-12-04: measured on a Pi 4, see "E9 outcome" and notebook 10.
+4. ~~**Hardware:** RPi 5 and power meter.~~ Done with a borrowed Pi 4 + FNB58. Jetson dropped (out of scope).
 5. Light ablations on dev cells only (W, φ_on, m).
 6. Writing: Methods 3.2/3.3 as the ladder; Results RQ1–RQ4, with the post-hoc Phase 6 disclosed.
