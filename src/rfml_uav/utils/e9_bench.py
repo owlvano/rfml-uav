@@ -119,6 +119,8 @@ def main():
     ap.add_argument("--jobs", type=int, default=1, help="feature worker processes (1 = in-process)")
     ap.add_argument("--cap", type=int, default=1000, help="active/noise windows per recording (Phase 1 budget)")
     args = ap.parse_args()
+    if args.cap * len(args.dat) <= K_WARM:  # stream_normalise warm-up eats the first K_WARM noise windows
+        ap.error(f"--cap {args.cap} x {len(args.dat)} recordings leaves no windows after the {K_WARM}-window warm-up")
 
     _quiet()
     torch.set_num_threads(args.threads)
